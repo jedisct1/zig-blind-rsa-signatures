@@ -211,5 +211,5 @@ All values are returned as big-endian byte slices.
 ## For other languages
 
 * [Rust](https://github.com/jedisct1/rust-blind-rsa-signatures)
-* [C](https://github.com/jedisct1/blind-rsa-signatures)
+* [C](https://github.com/jedisct1/c-blind-rsa-signatures)
 * [Go](https://github.com/cloudflare/circl/tree/master/blindsign)
