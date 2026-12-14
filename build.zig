@@ -6,19 +6,38 @@ pub fn build(b: *std.Build) void {
 
     const boringssl_prefix = b.option([]const u8, "boringssl", "Use BoringSSL from this install prefix instead of OpenSSL");
 
-    const translate_c = b.addTranslateC(.{
-        .root_source_file = b.path("src/openssl.h"),
-        .target = target,
-        .optimize = optimize,
-    });
+    const openssl_h = b.path("src/openssl.h");
+    const ssl_module = if (@hasDecl(std.Build, "addTranslateC")) c: {
+        const translate_c = b.addTranslateC(.{
+            .root_source_file = openssl_h,
+            .target = target,
+            .optimize = optimize,
+        });
 
-    if (boringssl_prefix) |prefix| {
-        translate_c.addSystemIncludePath(.{ .cwd_relative = b.fmt("{s}/include", .{prefix}) });
-    } else {
-        translate_c.linkSystemLibrary("libcrypto", .{});
-    }
+        if (boringssl_prefix) |prefix| {
+            translate_c.addSystemIncludePath(.{ .cwd_relative = b.fmt("{s}/include", .{prefix}) });
+        } else {
+            translate_c.linkSystemLibrary("libcrypto", .{});
+        }
 
-    const ssl_module = translate_c.createModule();
+        break :c translate_c.createModule();
+    } else c: {
+        const dep = b.dependency("translate_c", .{});
+        const translate_c = b.lazyImport(@This(), "translate_c") orelse return;
+        const translator: translate_c.Translator = .init(b, dep, .{
+            .c_source_file = openssl_h,
+            .target = target,
+            .optimize = optimize,
+            .link_system_libs = if (boringssl_prefix == null) &.{.{ .name = "libcrypto" }} else &.{},
+            .default_init = true,
+        });
+
+        if (boringssl_prefix) |prefix| {
+            translator.addSystemIncludePath(.{ .cwd_relative = b.fmt("{s}/include", .{prefix}) });
+        }
+
+        break :c translator.mod;
+    };
 
     const mod = b.addModule("blind_rsa_signatures", .{
         .root_source_file = b.path("src/main.zig"),
